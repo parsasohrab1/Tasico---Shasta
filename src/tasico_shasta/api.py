@@ -1,19 +1,27 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from tasico_shasta.alerts import SignalMeasurement, detect_deviations
 from tasico_shasta.config import Role, Settings, User, password_context
+from tasico_shasta.line import snapshot
 from tasico_shasta.optimization import solve_dispatch
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+DASHBOARD_FILE = Path(__file__).parent / "static" / "dashboard.html"
+EVALUATION_REPORT = (
+    Path(__file__).resolve().parents[2] / "docs" / "evaluations" / "uci-steel-electricity.json"
+)
 
 
 class BoilerInput(BaseModel):
@@ -137,6 +145,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/dashboard", include_in_schema=False)
+    async def dashboard_page() -> FileResponse:
+        return FileResponse(DASHBOARD_FILE, media_type="text/html; charset=utf-8")
+
+    @app.get("/dashboard/evaluation")
+    async def dashboard_evaluation(
+        user: Annotated[User, Depends(current_user)],
+    ) -> dict[str, Any]:
+        if not EVALUATION_REPORT.is_file():
+            raise HTTPException(status_code=404, detail="Evaluation report not found")
+        return json.loads(EVALUATION_REPORT.read_text(encoding="utf-8"))
+
+    @app.get("/line/telemetry")
+    async def line_telemetry(
+        user: Annotated[User, Depends(current_user)],
+    ) -> dict[str, Any]:
+        return snapshot()
 
     @app.post("/auth/token")
     async def issue_token(

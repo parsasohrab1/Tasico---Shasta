@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>داشبورد تاسیکو شستا</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#667085;--bd:#e3e6ec;--ok:#1a8a4a;--warn:#c27c0e;--crit:#c0392b;--acc:#2456d6}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e8ecf3;--mut:#9aa4b5;--bd:#2c3340;--acc:#6b93ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 Tahoma,"Segoe UI",sans-serif}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--bd);background:var(--card);flex-wrap:wrap}
+h1{font-size:18px;margin:0}main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}.card h2{font-size:15px;margin:0 0 10px}
+.wide{grid-column:1/-1}label{display:block;font-size:12px;color:var(--mut);margin-top:8px}
+table input{padding:4px 6px}select{width:100%;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}input{width:100%;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;direction:ltr;text-align:left}
+button{margin-top:12px;padding:8px 14px;border:0;border-radius:6px;background:var(--acc);color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--bd);margin:0}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}
+.ok{color:var(--ok)}.warning{color:var(--warn)}.critical,.err{color:var(--crit)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.kpi{border:1px solid var(--bd);border-radius:8px;padding:10px}
+.kpi b{display:block;font-size:20px;direction:ltr}.kpi span{font-size:12px;color:var(--mut)}pre{direction:ltr;overflow:auto;font-size:12px;margin:8px 0 0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.note{font-size:12px;color:var(--mut)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>تاسیکو شستا — داشبورد زنده</h1>
+<div><span class="pill" id="health">سلامت: …</span> <span class="pill" id="who">وارد نشده</span> <button class="ghost" id="logout" hidden>خروج</button></div></header>
+<main>
+<section class="card" id="loginCard"><h2>ورود</h2>
+<label>نام کاربری</label><input id="u" autocomplete="username">
+<label>رمز عبور</label><input id="p" type="password" autocomplete="current-password">
+<button id="login">ورود</button><div class="err" id="loginErr"></div></section>
+
+<section class="card wide"><h2>ارزیابی مدل پیش‌بینی برق (داده عمومی فولاد)</h2><div class="kpis" id="evalKpis">پس از ورود نمایش داده می‌شود.</div>
+<p class="note" id="evalNote"></p></section>
+
+<section class="card wide"><h2>مصرف مواد (برق، بخار، گاز، آب) — انحراف از مقدار مورد انتظار</h2>
+<label>کارخانه</label><input id="a_f" value="F1-PAPER">
+<table id="sigTbl"><tr><th>ماده</th><th>واقعی</th><th>مورد انتظار</th><th>آستانه هشدار</th><th>آستانه بحرانی</th></tr>
+<tr data-m="elec_consumption_kwh"><td>برق (kWh)</td><td><input type="number" value="1320"></td><td><input type="number" value="1200"></td><td><input type="number" value="80"></td><td><input type="number" value="200"></td></tr>
+<tr data-m="steam_demand_t"><td>بخار (t)</td><td><input type="number" value="52"></td><td><input type="number" value="40"></td><td><input type="number" value="5"></td><td><input type="number" value="10"></td></tr>
+<tr data-m="gas_consumption_m3"><td>گاز (m³)</td><td><input type="number" value="4200"></td><td><input type="number" value="4000"></td><td><input type="number" value="300"></td><td><input type="number" value="600"></td></tr>
+<tr data-m="water_intake_m3"><td>آب (m³)</td><td><input type="number" value="310"></td><td><input type="number" value="300"></td><td><input type="number" value="20"></td><td><input type="number" value="50"></td></tr></table>
+<p class="note">مقادیر نمونهٔ نمایشی‌اند؛ آستانه‌ها را مهندس فرایند تعیین کند. بهینه‌سازی (حل‌گر) فعلاً فقط گاز، بخار و برق را پوشش می‌دهد؛ برای آب مدل کالیبره لازم است.</p>
+<button id="runAlert" disabled>ارزیابی همه</button><div id="alertOut"></div></section>
+
+<section class="card wide"><h2>خط تولید کاغذ — هوشمندسازی (سنسور و دوربین) <span class="pill warning">داده شبیه‌سازی‌شده</span></h2>
+<div id="lineSvg" style="overflow-x:auto"></div>
+<div class="kpis" id="lineKpis" style="margin-top:10px"></div>
+<table id="sensTbl" style="margin-top:10px"></table>
+<p class="note">همهٔ مقادیر تولیدی‌اند (نه اندازه‌گیری واقعی) و محل نصب سنسور/دوربین پیشنهادی است. اتصال واقعی نیازمند سخت‌افزار، پروتکل (OPC UA/MQTT) و کالیبراسیون است.</p></section>
+
+<section class="card wide"><h2>توسعه بازار — مشتریان</h2>
+<div class="kpis" id="mkKpis"></div>
+<div class="row" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;align-items:end;margin-top:8px">
+<div><label>نام مشتری</label><input id="m_n" style="direction:rtl;text-align:right"></div>
+<div><label>وضعیت</label><select id="m_t"><option value="current">فعلی</option><option value="potential">بالقوه</option></select></div>
+<div><label>بازار</label><select id="m_k"><option value="domestic">داخلی</option><option value="foreign">خارجی</option></select></div>
+<div><label>محصول</label><input id="m_p" style="direction:rtl;text-align:right"></div>
+<div><label>حجم سالانه (تن)</label><input id="m_v" type="number" min="0"></div>
+<button id="m_add" style="margin:0">افزودن</button></div>
+<table id="mkTbl" style="margin-top:10px"></table>
+<p class="note">داده‌ای پیش‌فرض یا ساختگی وجود ندارد؛ فهرست را خودتان وارد کنید. ذخیره فقط در همین مرورگر انجام می‌شود (نه روی سرور).</p></section>
+
+<section class="card"><h2>پیشنهاد بهینه‌سازی (فقط توصیه، بدون فرمان به PLC)</h2>
+<p class="note">ضرایب تجهیزات نمونهٔ نمایشی‌اند و کالیبرهٔ کارخانه نیستند.</p>
+<label>کارخانه</label><input id="d_f" value="F1-PAPER">
+<div class="row"><div><label>تقاضای بخار (t/h)</label><input id="d_s" type="number" value="40"></div><div><label>تقاضای برق (kW)</label><input id="d_e" type="number" value="5000"></div></div>
+<div class="row"><div><label>قیمت گاز / m³</label><input id="d_g" type="number" value="0.1" step="any"></div><div><label>قیمت برق / kWh</label><input id="d_p" type="number" value="0.08" step="any"></div></div>
+<button id="runDispatch" disabled>محاسبه</button><div id="dispOut"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let tok=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,opt={}){opt.headers=Object.assign({},opt.headers,tok?{Authorization:'Bearer '+tok}:{});
+ const r=await fetch(path,opt);const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail||j));return j}
+async function health(){try{const h=await api('/health');$('health').textContent='سلامت: '+h.status;$('health').className='pill ok'}catch(e){$('health').textContent='سلامت: قطع';$('health').className='pill err'}}
+setInterval(health,5000);health();
+function setAuth(me){$('who').textContent=me?me.username+' ('+me.role+')':'وارد نشده';$('logout').hidden=!me;$('loginCard').hidden=!!me;
+ $('runAlert').disabled=$('runDispatch').disabled=!me;if(me&&me.factories.length){$('a_f').value=$('d_f').value=me.factories[0]}}
+$('login').onclick=async()=>{$('loginErr').textContent='';try{
+ const body=new URLSearchParams({username:$('u').value,password:$('p').value});
+ const t=await api('/auth/token',{method:'POST',body});tok=t.access_token;$('p').value='';
+ setAuth(await api('/auth/me'));loadEval();lineStart()}catch(e){$('loginErr').textContent=e.message}};
+$('logout').onclick=()=>{clearInterval(lineTimer);tok=null;setAuth(null)};
+async function loadEval(){try{const r=await api('/dashboard/evaluation');
+ const f=Object.values(r.factories)[0],t=Object.values(f.targets)[0];
+ const k=[['MAE',t.mae.toFixed(2)],['RMSE',t.rmse.toFixed(2)],['WAPE %',t.wape_percent.toFixed(1)],['R²',t.r2.toFixed(3)],['بهبود نسبت به خط‌مبنا %',t.mae_improvement_over_baseline_percent.toFixed(1)]];
+ $('evalKpis').innerHTML=k.map(function(x){return '<div class="kpi"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('');
+ $('evalNote').textContent='ردیف‌های آموزش '+f.train_rows+' / آزمون '+f.test_rows+'. داده عمومی ممیزی‌نشده؛ ادعای عملکرد در کارخانه تاسیکو نیست.'}catch(e){$('evalKpis').textContent=e.message}}
+const J={'Content-Type':'application/json'};
+$('runAlert').onclick=async()=>{try{const sig=[...document.querySelectorAll('#sigTbl tr[data-m]')].map(function(tr){const v=[...tr.querySelectorAll('input')].map(function(i){return +i.value});
+ return {metric:tr.dataset.m,actual:v[0],expected:v[1],warning_threshold:v[2],critical_threshold:v[3]}});
+ const r=await api('/alerts/deviation',{method:'POST',headers:J,body:JSON.stringify({factory_id:$('a_f').value,observed_at:new Date().toISOString(),signals:sig})});
+ const names={elec_consumption_kwh:'برق',steam_demand_t:'بخار',gas_consumption_m3:'گاز',water_intake_m3:'آب'};
+ $('alertOut').innerHTML=r.alert_count?'<table><tr><th>ماده</th><th>انحراف</th><th>%</th><th>شدت</th></tr>'+r.alerts.map(function(a){return '<tr><td>'+names[a.metric]+'</td><td>'+a.deviation+'</td><td>'+(a.deviation_percent===null?'-':a.deviation_percent.toFixed(1))+'</td><td class="'+esc(a.severity)+'">'+esc(a.severity)+'</td></tr>'}).join('')+'</table>':'<span class="pill ok">بدون هشدار</span>'}catch(e){$('alertOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};
+$('runDispatch').onclick=async()=>{try{const r=await api('/optimization/dispatch',{method:'POST',headers:J,body:JSON.stringify({
+ factory_id:$('d_f').value,steam_demand_tph:+$('d_s').value,electricity_demand_kw:+$('d_e').value,gas_price_per_m3:+$('d_g').value,electricity_import_price_per_kwh:+$('d_p').value,
+ boilers:[{id:'B1',capacity_tph:30,gas_m3_per_tonne_steam:2.4,minimum_load:0.2},{id:'B2',capacity_tph:30,gas_m3_per_tonne_steam:2.6,minimum_load:0.2}],
+ turbines:[{id:'T1',capacity_mw:6,steam_tonnes_per_mwh:5,minimum_load:0.1}]})});
+ $('dispOut').innerHTML='<pre>'+esc(JSON.stringify(r,null,1))+'</pre>'}catch(e){$('dispOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};
+
+var MK=[];try{MK=JSON.parse(localStorage.getItem('tasico_customers')||'[]')}catch(e){}
+var TL={current:'فعلی',potential:'بالقوه'},KL={domestic:'داخلی',foreign:'خارجی'};
+function mkSave(){try{localStorage.setItem('tasico_customers',JSON.stringify(MK))}catch(e){}}
+function mkRender(){var c=function(t,k){return MK.filter(function(x){return (!t||x.t===t)&&(!k||x.k===k)}).length};
+ var vol=function(t){return MK.filter(function(x){return x.t===t}).reduce(function(a,x){return a+x.v},0)};
+ var K=[['مشتری فعلی',c('current')],['مشتری بالقوه',c('potential')],['داخلی',c(0,'domestic')],['خارجی',c(0,'foreign')],['فعلی داخلی',c('current','domestic')],['فعلی خارجی',c('current','foreign')],['بالقوه داخلی',c('potential','domestic')],['بالقوه خارجی',c('potential','foreign')],['حجم فعلی (t)',vol('current')],['حجم بالقوه (t)',vol('potential')]];
+ $('mkKpis').innerHTML=K.map(function(x){return '<div class="kpi"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('');
+ $('mkTbl').innerHTML=MK.length?'<tr><th>مشتری</th><th>وضعیت</th><th>بازار</th><th>محصول</th><th>حجم (t)</th><th></th></tr>'+MK.map(function(x,i){return '<tr><td>'+esc(x.n)+'</td><td>'+TL[x.t]+'</td><td>'+KL[x.k]+'</td><td>'+esc(x.p)+'</td><td>'+x.v+'</td><td><button class="ghost" data-i="'+i+'">حذف</button></td></tr>'}).join(''):'<tr><td>هنوز مشتری ثبت نشده است.</td></tr>'}
+$('m_add').onclick=function(){var n=$('m_n').value.trim();if(!n)return;MK.push({n:n,t:$('m_t').value,k:$('m_k').value,p:$('m_p').value.trim(),v:Math.max(0,+$('m_v').value||0)});$('m_n').value=$('m_p').value=$('m_v').value='';mkSave();mkRender()};
+$('mkTbl').onclick=function(e){var i=e.target.dataset&&e.target.dataset.i;if(i!==undefined){MK.splice(+i,1);mkSave();mkRender()}};
+mkRender();
+
+var lineTimer=null;
+async function lineTick(){try{var d=await api('/line/telemetry');var st=d.stages,w=130,h=150;
+ var svg='<svg viewBox="0 0 '+(st.length*w+20)+' 210" width="100%" style="min-width:760px;direction:ltr"><defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#667085"/></marker></defs>';
+ st.forEach(function(s,i){var x=10+i*w,ss=d.sensors.filter(function(z){return z.stage===s.id}),cs=d.cameras.filter(function(z){return z.stage===s.id});
+  var bad=ss.some(function(z){return z.status==='alarm'});
+  svg+='<rect x="'+x+'" y="50" width="110" height="60" rx="8" fill="none" stroke="'+(bad?'#c0392b':'#2456d6')+'" stroke-width="2"/><text x="'+(x+55)+'" y="85" text-anchor="middle" font-size="12" fill="currentColor" style="direction:rtl">'+s.name+'</text>';
+  if(i<st.length-1)svg+='<line x1="'+(x+110)+'" y1="80" x2="'+(x+w)+'" y2="80" stroke="#667085" stroke-width="2" marker-end="url(#ar)"/>';
+  ss.forEach(function(z,j){svg+='<circle cx="'+(x+14+j*20)+'" cy="128" r="7" fill="'+(z.status==='alarm'?'#c0392b':'#1a8a4a')+'"><title>'+z.id+': '+z.value+' '+z.unit+'</title></circle>'});
+  cs.forEach(function(z,j){svg+='<rect x="'+(x+30+j*30)+'" y="14" width="26" height="16" rx="3" fill="'+(z.defects_detected?'#c27c0e':'#2456d6')+'"><title>'+z.id+' عیب: '+z.defects_detected+'</title></rect><line x1="'+(x+43+j*30)+'" y1="30" x2="'+(x+55)+'" y2="50" stroke="#667085" stroke-dasharray="3"/>'});
+ });
+ svg+='<text x="10" y="195" font-size="11" fill="#667085">● سنسور (سبز عادی / قرمز هشدار)   ▬ دوربین (آبی عادی / نارنجی عیب‌شناسایی‌شده)</text></svg>';
+ $('lineSvg').innerHTML=svg;
+ var alarms=d.sensors.filter(function(z){return z.status==='alarm'}).length,def=d.cameras.reduce(function(a,c){return a+c.defects_detected},0);
+ $('lineKpis').innerHTML=[['سنسور',d.sensors.length],['هشدار سنسور',alarms],['دوربین آنلاین',d.cameras.filter(function(c){return c.online}).length],['عیب سطحی شناسایی‌شده',def]].map(function(x){return '<div class="kpi"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('');
+ $('sensTbl').innerHTML='<tr><th>سنسور</th><th>شناسه</th><th>مقدار</th><th>بازه مجاز</th><th>وضعیت</th></tr>'+d.sensors.map(function(z){return '<tr><td>'+esc(z.name)+'</td><td>'+z.id+'</td><td dir="ltr">'+z.value+' '+z.unit+'</td><td dir="ltr">'+z.low+' – '+z.high+'</td><td class="'+(z.status==='alarm'?'critical':'ok')+'">'+z.status+'</td></tr>'}).join('')}catch(e){}}
+function lineStart(){clearInterval(lineTimer);lineTick();lineTimer=setInterval(lineTick,2000)}
+</script>
+</body>
+</html>
